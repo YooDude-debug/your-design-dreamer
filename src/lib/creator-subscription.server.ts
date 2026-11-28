@@ -82,6 +82,15 @@ export async function createCreatorSubscriptionCheckout(
 ): Promise<{ clientSecret: string }> {
   if (subscriberId === input.creatorId) throw new Error("self_subscription");
 
+  // Nur freigeschaltete Creator duerfen Abos verkaufen (serverseitige Rolle).
+  {
+    const roleDb = await admin();
+    const { hasAppRole } = await import("./role-guard.server");
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Admin-Client locker typisiert
+    if (!(await hasAppRole(roleDb as any, input.creatorId, "creator"))) {
+      throw new Error("creator_not_eligible");
+    }
+  }
   const price = await getCreatorPrice(input.creatorId);
   if (!price || !price.active) throw new Error("creator_price_missing");
   if (price.priceCents < CREATOR_SUBSCRIPTION_MIN_CENTS) throw new Error("price_below_minimum");

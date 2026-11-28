@@ -1,3 +1,4 @@
+import { isPathOwnedBy } from "@/lib/media-path-ownership";
 /**
  * Server-seitige Audio-Moderation für SlangTags.
  *
@@ -274,14 +275,21 @@ async function logEvent(opts: {
 export async function runModeration(tagId: string): Promise<ModerationResult> {
   const { data: tag, error } = await supabaseAdmin
     .from("slang_tags")
-    .select("id,name,audio_url,kind,owner_type,moderation_status")
+    .select("id,name,audio_url,kind,owner_type,moderation_status,owner_id,creator_id")
     .eq("id", tagId)
     .maybeSingle();
   if (error || !tag) throw new Error("SlangTag not found");
 
   const row = tag as Row;
   const from = (row.moderation_status as ModerationStatus) ?? "pending";
-  const path = (row.audio_url as string | null) ?? null;
+  // Nur Audio aus dem eigenen Ordner des Tag-Besitzers wird privilegiert geladen.
+  const rawPath = (row.audio_url as string | null) ?? null;
+  const path = isPathOwnedBy(rawPath, [
+    row.owner_id as string | null,
+    row.creator_id as string | null,
+  ])
+    ? rawPath
+    : null;
   /** Unternehmer-/Creator-SlangTags ($$) sind von der Musiksperre ausgenommen. */
   const musicExempt = row.kind === "creator";
 

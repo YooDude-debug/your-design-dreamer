@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { maskName } from "./post-likes.shared";
+import { isPathOwnedBy } from "./media-path-ownership";
 
 export type PostLiker = {
   id: string;
@@ -58,7 +59,7 @@ export const getPostLikers = createServerFn({ method: "GET" })
       const name = (p.display_name as string) || (p.username as string) || "unbekannt";
 
       let avatar: string | null = null;
-      if (!priv && p.avatar_url) {
+      if (!priv && isPathOwnedBy(p.avatar_url, [id])) {
         const { data: signed } = await supabaseAdmin.storage
           .from("media")
           .createSignedUrl(p.avatar_url as string, 60 * 60);

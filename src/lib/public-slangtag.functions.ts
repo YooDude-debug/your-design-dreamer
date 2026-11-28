@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { isPathOwnedBy } from "@/lib/media-path-ownership";
 
 export type PublicSlangTagView = {
   id: string;
@@ -25,7 +26,7 @@ export const getPublicSlangTag = createServerFn({ method: "GET" })
     const { data: tag } = await supabaseAdmin
       .from("slang_tags")
       .select(
-        "id,name,kind,region,duration,audio_url,deleted_at,moderation_status,unlock_type,follow_required",
+        "id,name,kind,region,duration,audio_url,owner_id,creator_id,deleted_at,moderation_status,unlock_type,follow_required",
       )
       .eq("id", data.tagId)
       .is("deleted_at", null)
@@ -50,7 +51,9 @@ export const getPublicSlangTag = createServerFn({ method: "GET" })
       }
     }
 
-    const path = locked ? null : ((tag.audio_url as string | null) ?? null);
+    const rawPath = locked ? null : ((tag.audio_url as string | null) ?? null);
+    const t = tag as { owner_id?: string | null; creator_id?: string | null };
+    const path = isPathOwnedBy(rawPath, [t.owner_id, t.creator_id]) ? rawPath : null;
     const audio = path
       ? ((await supabaseAdmin.storage.from("media").createSignedUrl(path, 60 * 60)).data
           ?.signedUrl ?? null)

@@ -14,6 +14,7 @@ import {
   transcribeStoredAudio,
   type TranslationResult,
 } from "@/lib/translate.server";
+import { isPathOwnedBy } from "@/lib/media-path-ownership";
 
 const BUCKET = "media";
 
@@ -25,6 +26,7 @@ type TypedClient = any;
 type MessageRow = {
   id: string;
   conversation_id: string;
+  sender_id: string | null;
   kind: string;
   body: string | null;
   media_url: string | null;
@@ -53,7 +55,7 @@ export async function translateMessageForViewer(
   const { data: message } = await supabase
     .from("messages")
     .select(
-      "id, conversation_id, kind, body, media_url, chat_slang_tag_id, source_language, transcript",
+      "id, conversation_id, sender_id, kind, body, media_url, chat_slang_tag_id, source_language, transcript",
     )
     .eq("id", messageId)
     .maybeSingle();
@@ -97,14 +99,17 @@ export async function translateMessageForViewer(
 
   if (isVoice && !sourceText) {
     if (!transcript) {
-      let audioPath = msg.media_url;
-      if (!audioPath && msg.chat_slang_tag_id) {
+      // Privilegierter Download nur fuer Dateien im Ordner des Absenders bzw.
+      // des Chat-SlangTag-Erstellers – nie fuer fremde, eingetragene Pfade.
+      let audioPath = isPathOwnedBy(msg.media_url, [msg.sender_id]) ? msg.media_url : null;
+      if (!audioPath && !msg.media_url && msg.chat_slang_tag_id) {
         const { data: tag } = await supabase
           .from("chat_slang_tags")
-          .select("audio_url")
+          .select("audio_url, creator_id")
           .eq("id", msg.chat_slang_tag_id)
           .maybeSingle();
-        audioPath = (tag as { audio_url: string | null } | null)?.audio_url ?? null;
+        const t = tag as { audio_url: string | null; creator_id: string | null } | null;
+        audioPath = t && isPathOwnedBy(t.audio_url, [t.creator_id]) ? t.audio_url : null;
       }
       if (!audioPath) return result("empty", null, null, "");
       try {

@@ -421,6 +421,9 @@ export const getCreatorSeries = createServerFn({ method: "GET" })
             .from("posts")
             .select("created_at")
             .overlaps("slang_tag_ids", tagIds)
+            // Nur oeffentlich sichtbare Beitraege zaehlen (keine privaten Aktivitaeten).
+            .eq("visibility", "public")
+            .is("hidden_at", null)
             .gte("created_at", sinceIso)
         : Promise.resolve({ data: [] as { created_at: string }[] }),
     ]);

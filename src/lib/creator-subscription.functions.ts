@@ -178,6 +178,16 @@ export const setCreatorSlangTagDrop = createServerFn({ method: "POST" })
       if (error) return { error: error.message } as const;
       return { ok: true } as const;
     }
+    // Tag-Eigentum serverseitig pruefen: nur eigene Creator-SlangTags.
+    const { data: ownTag } = await context.supabase
+      .from("slang_tags")
+      .select("id")
+      .eq("id", data.tagId)
+      .eq("kind", "creator")
+      .or(`owner_id.eq.${context.userId},creator_id.eq.${context.userId}`)
+      .is("deleted_at", null)
+      .maybeSingle();
+    if (!ownTag) return { error: "forbidden" } as const;
     const { error } = await context.supabase.from("slang_tag_drops").upsert(
       {
         tag_id: data.tagId,
