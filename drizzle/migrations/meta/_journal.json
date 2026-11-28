@@ -407,6 +407,13 @@
       "when": 1793465018352,
       "tag": "0057_sec04_arena_counters_insert_guard",
       "breakpoints": true
+    },
+    {
+      "idx": 58,
+      "version": "7",
+      "when": 1795851692378,
+      "tag": "0058_sec_hardening_db_fixes",
+      "breakpoints": true
     }
   ]
 }
